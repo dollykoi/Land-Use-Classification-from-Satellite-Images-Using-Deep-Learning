@@ -1,57 +1,97 @@
 # Land Use Classification from Satellite Images
 
-A PyTorch CNN that classifies Sentinel-2 satellite images into 10 land use classes, with an interactive Gradio dashboard for trying the model in a browser. Built as the DSA4050 semester term paper.
+This project compares convolutional neural networks with models trained on flattened satellite images. It uses the EuroSAT RGB dataset to classify land use into 10 classes.
 
-## Overview
+The main result is 86.5% test accuracy with a regularized CNN trained with Adam.
 
-The goal is to predict the type of land shown in a small satellite image, for example forest, farmland, a residential area or a highway. A convolutional neural network is a natural fit because land use is defined by visual patterns like shapes and textures, and convolutions preserve the spatial structure that a flattened pixel vector would lose.
 
 ## Dataset
 
-EuroSAT RGB, downloaded from Kaggle:
+EuroSAT RGB contains 27,000 Sentinel-2 satellite images. Each image is 64 × 64 pixels and has three color channels. The images cover 10 land use classes:
 
-https://www.kaggle.com/datasets/waseemalastal/eurosat-rgb-dataset
+- AnnualCrop
+- Forest
+- HerbaceousVegetation
+- Highway
+- Industrial
+- Pasture
+- PermanentCrop
+- Residential
+- River
+- SeaLake
 
-- 27,000 RGB images, 64 x 64 pixels, from the Sentinel-2 satellite
-- 10 classes: AnnualCrop, Forest, HerbaceousVegetation, Highway, Industrial, Pasture, PermanentCrop, Residential, River, SeaLake
-- Published by Helber et al. (2019), IEEE JSTARS
+Dataset source: [EuroSAT RGB on Kaggle](https://www.kaggle.com/datasets/waseemalastal/eurosat-rgb-dataset)
 
-## Files
+The dataset was introduced by Helber et al. in the 2019 paper, *EuroSAT: A Novel Dataset and Deep Learning Benchmark for Land Use and Land Cover Classification*.
 
-- `EuroSAT_Land_Use_CNN.ipynb` - the full notebook: data download, training, evaluation and the dashboard. Runs end to end in Google Colab.
-- `EuroSAT_Land_Use_Term_Paper.docx` - the 2,000 word write-up with figures and references.
+## Requirements
 
-## Approach
+The notebook uses PyTorch, scikit-learn, pandas, matplotlib, Pillow, and Gradio.
 
-- 70 / 15 / 15 train, validation and test split with class proportions kept equal
-- CNN with three blocks of convolution, batch normalization, ReLU and max pooling (16, 32 and 64 feature maps), then a fully connected layer with 128 units
-- Cross entropy loss, mini-batches of 64
-- Optimizer comparison: plain SGD, SGD with momentum 0.9, and Adam
-- Regularization: dropout 0.5 plus data augmentation (random horizontal flips and 90 degree rotations)
-- Two baselines on flattened pixels: a linear softmax model and an ANN with two hidden layers
-- 5-fold cross validation of the final configuration
+```bash
+pip install torch scikit-learn pandas matplotlib pillow "gradio>=6.0"
+```
 
-## Results
-
-- Flat baselines reach about 43% test accuracy, the CNNs reach 86%+
-- Adam and momentum converge much faster than plain SGD (86.9% and 86.8% vs 66.4%)
-- Dropout plus augmentation nearly removes the overfitting gap
-- Final model: 86.5% test accuracy
-- 5-fold cross validation: mean 81.6%, standard deviation 1.1%
-
-## Interactive dashboard
-
-The last part of the notebook launches a Gradio app with two tabs:
-
-1. Try the model: upload a satellite image or click an example, and get the predicted class with the top three confidence scores
-2. How the model was trained: the training curves, optimizer comparison and confusion matrix
-
-In Colab the app starts with a public link, so it can be opened from any browser.
+The notebook also installs or upgrades Gradio automatically before building the dashboard. An internet connection is required to download the dataset.
 
 ## How to run
 
-1. Open `EuroSAT_Land_Use_CNN.ipynb` in Google Colab
-2. Run all cells top to bottom. The first cell downloads the dataset automatically.
-3. The dashboard starts at the end with a shareable link.
+1. Open `notebooks/EuroSAT_Land_Use_CNN_Optimized.ipynb` in Google Colab or Jupyter.
+2. Run the cells from top to bottom.
+3. The first data cell downloads EuroSAT if `EuroSAT_data/` is not already present.
+4. The final cell builds and launches the Gradio dashboard.
 
-Main dependencies: torch, torchvision, scikit-learn, gradio, pandas, matplotlib.
+Training time depends on the available CPU or GPU. The notebook reads images from disk in batches instead of storing all 27,000 images in RAM. Temporary models and optimizer states are also released between experiments.
+
+## Methods
+
+The dataset is split into:
+
+- 70% training: 18,900 images
+- 15% validation: 4,050 images
+- 15% test: 4,050 images
+
+The split is stratified, so the class proportions remain similar in each part.
+
+The main CNN has three convolutional blocks with 16, 32, and 64 feature maps. Each block contains convolution, batch normalization, ReLU, and max pooling. A fully connected layer with 128 units feeds the 10-class output.
+
+The project also trains two flattened-image baselines:
+
+- A linear softmax model using 32 × 32 RGB images
+- An ANN using flattened 64 × 64 RGB images
+
+The final CNN uses Adam, dropout with probability 0.5, and random horizontal flips and 90 degree rotations.
+
+## Main results
+
+| Model | Test accuracy |
+|---|---:|
+| Linear softmax baseline | 42.5% |
+| ANN baseline | 44.1% |
+| CNN with SGD | 66.4% |
+| CNN with SGD and momentum | 86.8% |
+| CNN with Adam | 86.9% |
+| CNN with Adam, dropout, and augmentation, 10 epochs | 81.8% |
+| Final CNN, 25 epochs | 86.5% |
+
+The unregularized Adam model reached 92.4% training accuracy and 86.9% test accuracy. The final regularized model reached 87.1% training accuracy and 86.5% test accuracy, so regularization reduced the train-test gap.
+
+Five-fold cross-validation gave accuracies from 80.3% to 83.2%, with a mean of 81.6% and a standard deviation of 1.1%. Those runs used different splits and 10 training epochs, so their mean is not directly comparable with the final 25-epoch test score.
+
+## Dashboard
+
+The final notebook cell launches a Gradio dashboard with five sections:
+
+1. **Classify + explain:** upload an image, view the prediction and five class probabilities, and inspect a Grad-CAM overlay.
+2. **Test errors:** browse and filter incorrect test predictions.
+3. **Evaluation:** view the confusion matrix, overall metrics, and class-level metrics.
+4. **Training:** view training curves, optimizer results, and cross-validation results.
+5. **Dataset + model:** review the split, class balance, architecture, and saved files.
+
+All dashboard results come from the current notebook run.
+
+## Possible next steps
+
+- Train the final CNN for more epochs.
+- Test a pretrained network.
+- Try the full 13-band EuroSAT dataset instead of RGB only.
